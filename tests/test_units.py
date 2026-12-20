@@ -65,3 +65,16 @@ def test_regressions():
             commands=[dict(argv=[sys.executable], capabilities=[])],
         ),
     )
+
+
+def test_reliable_cost():
+    from anti_sherex.budget import estimate_cost
+
+    assert estimate_cost(10, 3, input_rate=100_000, output_rate=500_000) == 3
+
+
+def test_install_needs_approval():
+    import sys
+
+    argv = [sys.executable, "-m", "pip", "install", "example"]
+    assert not authorized(argv, dict(commands=[dict(argv=argv, capabilities=[])]))

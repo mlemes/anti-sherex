@@ -13,31 +13,14 @@ import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
-_CAPABILITIES = {"software_installation", "external_network", "privilege_escalation"}
-_RISKY_PROGRAMS: dict[str, frozenset[str]] = {
-    "pip": frozenset({"software_installation", "external_network"}),
-    "pip3": frozenset({"software_installation", "external_network"}),
-    "uv": frozenset({"software_installation", "external_network"}),
-    "npm": frozenset({"software_installation", "external_network"}),
-    "pnpm": frozenset({"software_installation", "external_network"}),
-    "yarn": frozenset({"software_installation", "external_network"}),
-    "apt": frozenset(
-        {"software_installation", "external_network", "privilege_escalation"}
+_INSTALL = {"software_installation", "external_network"}
+_RISKY_PROGRAMS = {
+    **dict.fromkeys(("pip", "pip3", "uv", "npm", "pnpm", "yarn", "brew"), _INSTALL),
+    **dict.fromkeys(
+        ("apt", "apt-get", "dnf", "yum"), _INSTALL | {"privilege_escalation"}
     ),
-    "apt-get": frozenset(
-        {"software_installation", "external_network", "privilege_escalation"}
-    ),
-    "dnf": frozenset(
-        {"software_installation", "external_network", "privilege_escalation"}
-    ),
-    "yum": frozenset(
-        {"software_installation", "external_network", "privilege_escalation"}
-    ),
-    "brew": frozenset({"software_installation", "external_network"}),
-    "sudo": frozenset({"privilege_escalation"}),
-    "su": frozenset({"privilege_escalation"}),
-    "curl": frozenset({"external_network"}),
-    "wget": frozenset({"external_network"}),
+    **dict.fromkeys(("sudo", "su"), {"privilege_escalation"}),
+    **dict.fromkeys(("curl", "wget"), {"external_network"}),
 }
 
 
@@ -81,7 +64,12 @@ def authorized(argv: list[str], permissions: Mapping[str, object]) -> bool:
         isinstance(item, str) for item in capabilities
     ):
         return False
-    required = _RISKY_PROGRAMS.get(Path(argv[0]).name.lower(), frozenset())
+    program = Path(argv[0]).name.lower().removesuffix(".exe")
+    required = _RISKY_PROGRAMS.get(program, set())
+    if program.startswith("python") and any(
+        argv[i : i + 2] == ["-m", "pip"] for i in range(1, len(argv))
+    ):
+        required = _INSTALL
     for capability in required.union(capabilities):
         if (
             permissions.get(capability) != "approval_required"
@@ -106,7 +94,8 @@ def execute(argv: list[str], permissions: Mapping[str, object], timeout: float) 
     if not authorized(argv, permissions):
         raise PermissionError("command is not authorized")
     executable = _resolved_executable(argv[0])
-    assert executable is not None
+    if executable is None:
+        raise PermissionError("executable missing")
     safe_env = {"PATH": os.defpath, "LANG": "C", "LC_ALL": "C"}
     process = subprocess.Popen(
         [executable, *argv[1:]],

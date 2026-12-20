@@ -1,0 +1,24 @@
+{
+  "platform": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "sqlite": "3.53.1",
+  "incident": {
+    "planned": 8000,
+    "attempted": 21,
+    "prevented": 7980,
+    "captured": 20,
+    "baseline_bytes": 1224000,
+    "retained_bytes": 153,
+    "before_dedup_bytes": 3060,
+    "reason": "screenshots_per_task"
+  },
+  "productive_actions": 100,
+  "interruptions": 0,
+  "raw_ms": 0.26775896549224854,
+  "supervised_ms": 233.34418999729678,
+  "overhead_ms_per_action": 2.3307643103180453,
+  "loop_denied_at": 3,
+  "loop_ms": 5.786972003988922,
+  "concurrent_actions_per_second": 306.89127994449444
+}

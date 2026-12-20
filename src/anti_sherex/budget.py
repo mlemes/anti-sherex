@@ -85,17 +85,11 @@ def reconcile(
         _nonnegative_int(name, value)
     for name in ("storage", "tokens", "cost"):
         _nonnegative_int(f"ticket {name}", ticket[name])
-    # Reconciliation cannot create a negative charge; actual usage above reservation
-    # is reported to the caller so its transaction can be rolled back or escalated.
-    if any(
-        actual > ticket[name]
-        for name, actual in (("storage", storage), ("tokens", tokens), ("cost", cost))
-    ):
-        return "reservation_overrun"
-    s["storage"] -= ticket["storage"] - storage
-    s["tokens"] -= ticket["tokens"] - tokens
-    s["cost"] -= ticket["cost"] - cost
-    return None
+    overrun = False
+    for name, actual in (("storage", storage), ("tokens", tokens), ("cost", cost)):
+        overrun |= actual > ticket[name]
+        s[name] += actual - ticket[name]
+    return "reservation_overrun" if overrun else None
 
 
 def deadline(s: dict[str, Any], limits: dict[str, Any], now: float) -> float | None:
@@ -123,3 +117,29 @@ def expired(s: dict[str, Any], limits: dict[str, Any], now: float) -> str | None
     ):
         return "seconds_without_checkpoint"
     return None
+
+
+def exhausted(s):
+    """A fully spent resource ends the task. Outstanding estimates may still shrink."""
+    limits = s["policy"]["limits"]
+    for counter, key, unit in (
+        ("tool_calls", "tool_calls", 1),
+        ("screenshots", "screenshots_per_task", 1),
+        ("storage", "temporary_storage_mb", 1024**2),
+        ("tokens", "tokens", 1),
+        ("cost", "cost_microusd", 1),
+    ):
+        limit = limits[key]
+        if limit is not None and s[counter] >= limit * unit:
+            if not any(t.get(counter, 0) for t in s["pending"].values()):
+                return key
+    return None
+
+
+def estimate_cost(input_tokens, output_tokens, *, input_rate, output_rate):
+    """Round up to micro-USD. Rates are verified micro-USD per million tokens."""
+    for value in (input_tokens, output_tokens, input_rate, output_rate):
+        _nonnegative_int("usage or rate", value)
+    return (
+        input_tokens * input_rate + output_tokens * output_rate + 999_999
+    ) // 1_000_000

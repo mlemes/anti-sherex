@@ -9,3 +9,4 @@ build/
 *.jsonl
 .anti-sherex/
 .env*
+.code-review-graph/

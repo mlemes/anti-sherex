@@ -56,7 +56,25 @@ def initialize(path, s):
         conn.execute(
             "CREATE TABLE ledger (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT, checksum BLOB)"
         )
+        conn.execute(
+            "CREATE TABLE events (offset INTEGER PRIMARY KEY, line BLOB NOT NULL)"
+        )
         conn.execute("INSERT INTO ledger VALUES (1,?,?)", encode(s))
+
+
+def export_events(conn, audit):
+    """Replay committed records, including any partial final write, under the writer lock."""
+    size = regular(audit).st_size
+    with audit.open("ab") as out:
+        for offset, line in conn.execute(
+            "SELECT offset,line FROM events WHERE offset+length(line)>? ORDER BY offset",
+            (size,),
+        ):
+            if offset > size:
+                raise Blocked("audit gap")
+            out.write(line[size - offset :])
+            size = offset + len(line)
+    return size
 
 
 @contextmanager
@@ -80,6 +98,7 @@ def transaction(path, event):
         ):
             conn.execute("PRAGMA trusted_schema=OFF")
             conn.execute("BEGIN IMMEDIATE")
+            offset = export_events(conn, audit)
             row = conn.execute("SELECT data,checksum FROM ledger WHERE id=1").fetchone()
             if not row or hashlib.sha256(row[0].encode()).digest() != row[1]:
                 raise Blocked("ledger integrity failure")
@@ -113,8 +132,13 @@ def transaction(path, event):
                 )
             }
             record.update(event=event, time=now)
-            with audit.open("a", encoding="utf8") as out:
-                out.write(json.dumps(record) + "\n")
+            conn.execute(
+                "INSERT INTO events VALUES (?,?)",
+                (offset, (json.dumps(record) + "\n").encode()),
+            )
+            conn.commit()
+            conn.execute("BEGIN IMMEDIATE")
+            export_events(conn, audit)
     except (
         OSError,
         sqlite3.Error,

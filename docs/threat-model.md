@@ -29,3 +29,16 @@ The agent and its task input are untrusted. A trusted local broker is expected t
 ## Residual risk
 
 This supervisor cannot by itself sandbox an agent, secure the host, establish that evidence is true, or prevent abuse through tools that bypass the trusted runner. A compromised broker, host, dependency, or policy author can defeat these controls. Configuration mistakes and incomplete accounting can also leave resource or authorization gaps. Deployments must review the runner, isolation, storage permissions, and evidence sources as part of their security boundary.
+
+## Deployment checklist for v0.1
+
+| Layer | Actual boundary |
+| --- | --- |
+| Advisory | The skill describes the workflow. A model may ignore it. |
+| Tool | The trusted host assigns identities, enforces the fixed policy and measures results. Python reservations authorize resource use only. The optional Codex hook can explicitly deny covered events, but hook delivery is outside the supervisor. |
+| Process | The CLI controls direct execution, environment, stdio and timeout. Use only audited executables and trusted working directories. POSIX process groups cannot contain a process that creates a new session. |
+| OS | Deploy the broker under an independent identity with private, non-replaceable directories and trusted ancestors. Put untrusted execution in a separate sandbox with no access to those directories. Restrict egress and package installation, cap disk, memory and process count, and use a host watchdog. These controls are supplied by the operator. |
+
+Do not expose arbitrary CLI arguments, Python imports, validator selection, the reset channel or task creation to the supervised agent. An allowlisted interpreter, script or project build can execute arbitrary code. Do not launch hostile code as the broker. On Windows provision restrictive ACLs separately.
+
+The ledger checksum detects accidental changes. It provides no protection from a writer who can replace the ledger or roll it back. Path and link checks depend on exclusive control of parent directories. The trusted adapter must bound callback execution, enforce reservations upstream, supply honest usage, and confirm crashed workers have stopped before recovery. Once a ticket is issued, already-running effects cannot be revoked by opening the breaker. Treat artifacts, metrics, policy, and even signature hashes as private. Use task-specific directories on local storage with separate capacity for accounting metadata.

@@ -255,6 +255,7 @@ class Supervisor:
         cfg = s["policy"]["detection"]
         overrun = budget.reconcile(s, t, storage, tokens, cost)
         if overrun:
+            s["overrun"] = True
             trip(s, overrun, now)
         status, eff = self.evaluate(s["metrics"], evidence, consumption)
         if status not in ("unknown", "progress", "stalled"):
@@ -280,6 +281,9 @@ class Supervisor:
             trip(s, "actions_without_progress", now)
         if s["low"] >= cfg["low_efficiency_streak"]:
             trip(s, "low_efficiency", now)
+        exhausted = budget.exhausted(s)
+        if exhausted and not s["pending"]:
+            trip(s, exhausted, now)
         if s["state"] == "HALF_OPEN":
             if success and status == "progress":
                 s.update(state="CLOSED", reason=None)
@@ -290,6 +294,13 @@ class Supervisor:
         with transaction(self.path, "reset") as (s, now):
             if not secrets.compare_digest(progress.digest(secret), s["auth"]):
                 raise Blocked("invalid authorization")
+            if (
+                budget.exhausted(s)
+                or now >= s["started"] + s["policy"]["limits"]["execution_seconds"]
+            ):
+                raise Blocked("task quota exhausted")
+            if s.get("overrun"):
+                raise Blocked("meter overrun requires a new reviewed task")
             if s["state"] != "OPEN" or any(
                 t["deadline"] > now for t in s["pending"].values()
             ):
@@ -311,8 +322,12 @@ class Supervisor:
         for name, entry in list(s["images"].items()):
             if now - entry["created"] >= s["policy"]["limits"]["artifact_ttl_seconds"]:
                 path = self.path / "artifacts" / name
-                self._verify(path, entry)
-                path.unlink()
+                try:
+                    self._verify(path, entry)
+                    path.unlink()
+                except FileNotFoundError:
+                    # An earlier expiration may have unlinked before SQLite rolled back.
+                    pass
                 s["storage"] -= entry["bytes"]
                 del s["images"][name]
 
