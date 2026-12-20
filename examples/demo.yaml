@@ -1,0 +1,4 @@
+permissions:
+  commands:
+    - argv: ["echo", "ready"]
+      capabilities: []

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/anti-sherex/bin/anti-sherex --task demo hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

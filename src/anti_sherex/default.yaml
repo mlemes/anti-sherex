@@ -1,0 +1,29 @@
+limits:
+  tool_calls: 200
+  screenshots_per_task: 20
+  screenshots_per_minute: 10
+  temporary_storage_mb: 100
+  artifact_ttl_seconds: 86400
+  consecutive_failures: 3
+  actions_without_progress: 5
+  seconds_without_checkpoint: 600
+  execution_seconds: 3600
+  action_seconds: 60
+  concurrent_agents: 4
+  total_spawned_agents: 10
+  tokens: null
+  cost_microusd: null
+permissions:
+  software_installation: approval_required
+  external_network: approval_required
+  privilege_escalation: deny
+  commands: []
+circuit_breaker:
+  enabled: true
+  require_approval_to_reset: true
+detection:
+  window: 12
+  repetitions: 3
+  low_efficiency_streak: 4
+  min_efficiency: 0
+  similarity_bits: 4
