@@ -1,0 +1,11 @@
+.venv*/
+__pycache__/
+*.py[cod]
+.*_cache/
+dist/
+build/
+*.egg-info/
+*.sqlite*
+*.jsonl
+.anti-sherex/
+.env*
